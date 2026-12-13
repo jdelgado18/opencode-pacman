@@ -51,12 +51,21 @@ const MAZE = MAZE_STR.map( ( row ) => row.split( '' ).map( parseTile ) );
 
 const TUNNEL_ROW = 14;
 const PACMAN_START = { x: 13, y: 23 };
+
+// Celda de salida de la pen: primer pasillo transitable sobre la puerta.
+const PEN_EXIT = { x: 13, y: 11 };
+
+// Una entrada por fantasma. x/y son celdas interiores de la pen (11..16 x 13..15).
+// releaseDelay: frames desde el inicio de la partida (o del reinicio) para empezar a salir.
 const GHOST_STARTS = [
-  { x: 13, y: 14, kind: 'hunter' }, // dentro de la pen
-  { x: 14, y: 14, kind: 'random' }, // dentro de la pen
+  { x: 13, y: 14, kind: 'chaser',   color: '#ff0000', releaseDelay: 0 },
+  { x: 14, y: 14, kind: 'ambusher', color: '#ffb8ff', releaseDelay: 180 },
+  { x: 12, y: 14, kind: 'flanker',  color: '#00ffff', releaseDelay: 360 },
+  { x: 15, y: 14, kind: 'wanderer', color: '#ffb852', releaseDelay: 540 },
 ];
 
 window.MAZE = MAZE;
 window.TUNNEL_ROW = TUNNEL_ROW;
 window.PACMAN_START = PACMAN_START;
+window.PEN_EXIT = PEN_EXIT;
 window.GHOST_STARTS = GHOST_STARTS;
