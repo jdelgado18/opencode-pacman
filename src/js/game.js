@@ -28,6 +28,7 @@ function createGame() {
     score: 0,
     lives: 3,
     dotsRemaining: dots,
+    tick: 0,
     grid,
     pacman: {
       x: PACMAN_START.x,
@@ -43,6 +44,9 @@ function createGame() {
       speed: GHOST_SPEED,
       kind: g.kind,
       color: g.color,
+      phase: 'waiting',
+      releaseDelay: g.releaseDelay,
+      releaseFrame: g.releaseDelay,
     } ) ),
   };
 }
@@ -52,14 +56,15 @@ function aligned( v ) {
 }
 
 // Una celda es muro para el actor dado?
-//   pacman: bloqueado por pared (1) y puerta (3)
-//   ghost:  bloqueado solo por pared (1)
+//   pacman:     bloqueado por pared (1) y puerta (3)
+//   ghost-pen:  bloqueado solo por pared (1); puede cruzar la puerta
+//   ghost-free: bloqueado por pared (1) y puerta (3); no puede volver a la pen
 function isWall( grid, x, y, actor ) {
   if ( y < 0 || y >= grid.length ) return true;
   if ( x < 0 || x >= grid[ 0 ].length ) return true;
   const v = grid[ y ][ x ];
   if ( v === 1 ) return true;
-  if ( v === 3 && actor === 'pacman' ) return true;
+  if ( v === 3 && actor !== 'ghost-pen' ) return true;
   return false;
 }
 
@@ -111,12 +116,38 @@ function movePacman( game ) {
   wrapTunnel( p, width );
 }
 
+// Orden de desempate fijo del original.
+const DIR_ORDER = [ 'up', 'left', 'down', 'right' ];
+
+// Elige, entre las direcciones validas sin invertir, la que minimiza la
+// distancia Manhattan al objetivo. Desempate fijo up -> left -> down -> right.
+function chooseDirToward( grid, x, y, dir, target, actor ) {
+  const options = DIR_ORDER.filter(
+    ( d ) => d !== OPPOSITE[ dir ] && canMove( grid, x, y, d, actor )
+  );
+  // Sin salida (callejon): permitir el giro de 180.
+  const choices = options.length ? options : [ OPPOSITE[ dir ] ];
+
+  let best = choices[ 0 ];
+  let bestDist = Infinity;
+  for ( const d of choices ) {
+    const nx = x + DIRS[ d ].x;
+    const ny = y + DIRS[ d ].y;
+    const dist = Math.abs( nx - target.x ) + Math.abs( ny - target.y );
+    if ( dist < bestDist ) {
+      bestDist = dist;
+      best = d;
+    }
+  }
+  return best;
+}
+
 function decideGhost( game, g ) {
   const grid = game.grid;
   const p = game.pacman;
 
   const options = Object.keys( DIRS ).filter(
-    ( dir ) => dir !== OPPOSITE[ g.dir ] && canMove( grid, g.x, g.y, dir, 'ghost' )
+    ( dir ) => dir !== OPPOSITE[ g.dir ] && canMove( grid, g.x, g.y, dir, 'ghost-free' )
   );
   // Sin salida (callejon): permitir el giro de 180.
   const choices = options.length ? options : [ '' + OPPOSITE[ g.dir ] ];
@@ -146,11 +177,25 @@ function moveGhost( game, g ) {
   const grid = game.grid;
   const width = grid[ 0 ].length;
 
+  // En la pen esperando su turno: inmóvil.
+  if ( g.phase === 'waiting' ) return;
+
   if ( aligned( g.x ) && aligned( g.y ) ) {
     g.x = Math.round( g.x );
     g.y = Math.round( g.y );
-    decideGhost( game, g );
-    if ( !canMove( grid, g.x, g.y, g.dir, 'ghost' ) ) return;
+
+    // Ha llegado a la salida: ya esta libre.
+    if ( g.phase === 'exiting' && g.x === PEN_EXIT.x && g.y === PEN_EXIT.y ) {
+      g.phase = 'free';
+    }
+
+    const actor = g.phase === 'free' ? 'ghost-free' : 'ghost-pen';
+    if ( g.phase === 'exiting' ) {
+      g.dir = chooseDirToward( grid, g.x, g.y, g.dir, PEN_EXIT, actor );
+    } else {
+      decideGhost( game, g );
+    }
+    if ( !canMove( grid, g.x, g.y, g.dir, actor ) ) return;
   }
 
   const d = DIRS[ g.dir ];
@@ -169,6 +214,9 @@ function resetPositions( game ) {
     g.x = GHOST_STARTS[ i ].x;
     g.y = GHOST_STARTS[ i ].y;
     g.dir = 'up';
+    g.phase = 'waiting';
+    g.releaseDelay = GHOST_STARTS[ i ].releaseDelay;
+    g.releaseFrame = game.tick + g.releaseDelay;
   } );
 }
 
@@ -177,6 +225,13 @@ function collides( a, b ) {
 }
 
 function update( game ) {
+  game.tick++;
+
+  // Salida escalonada: los que ya cumplieron su espera empiezan a buscar la salida.
+  for ( const g of game.ghosts ) {
+    if ( g.phase === 'waiting' && game.tick >= g.releaseFrame ) g.phase = 'exiting';
+  }
+
   movePacman( game );
   game.ghosts.forEach( ( g ) => moveGhost( game, g ) );
 
