@@ -163,9 +163,12 @@ function ghostTarget( game, g ) {
         y: ahead.y * 2 - Math.round( chaser.y ),
       };
     }
-    case 'wanderer':
-      // Temporal (paso 4): persigue a Pac-Man como el chaser.
-      return { x: px, y: py };
+    case 'wanderer': {
+      // Persigue de lejos; si esta a 8 celdas Manhattan o menos, huye a la esquina.
+      const dist =
+        Math.abs( Math.round( g.x ) - px ) + Math.abs( Math.round( g.y ) - py );
+      return dist > 8 ? { x: px, y: py } : { x: 1, y: 29 };
+    }
     default: // chaser
       return { x: px, y: py };
   }
