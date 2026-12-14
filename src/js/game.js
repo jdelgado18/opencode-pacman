@@ -142,34 +142,32 @@ function chooseDirToward( grid, x, y, dir, target, actor ) {
   return best;
 }
 
-function decideGhost( game, g ) {
-  const grid = game.grid;
+// Objetivo de cada personalidad. Coordenadas de celda; ambusher y flanker
+// pueden apuntar fuera del laberinto a proposito (Manhattan lo tolera).
+function ghostTarget( game, g ) {
   const p = game.pacman;
+  const px = Math.round( p.x );
+  const py = Math.round( p.y );
+  const d = DIRS[ p.dir ];
 
-  const options = Object.keys( DIRS ).filter(
-    ( dir ) => dir !== OPPOSITE[ g.dir ] && canMove( grid, g.x, g.y, dir, 'ghost-free' )
-  );
-  // Sin salida (callejon): permitir el giro de 180.
-  const choices = options.length ? options : [ '' + OPPOSITE[ g.dir ] ];
-
-  if ( g.kind === 'hunter' ) {
-    const px = Math.round( p.x );
-    const py = Math.round( p.y );
-    let best = choices[ 0 ];
-    let bestDist = Infinity;
-    for ( const dir of choices ) {
-      const d = DIRS[ dir ];
-      const nx = g.x + d.x;
-      const ny = g.y + d.y;
-      const dist = Math.abs( nx - px ) + Math.abs( ny - py );
-      if ( dist < bestDist ) {
-        bestDist = dist;
-        best = dir;
-      }
+  switch ( g.kind ) {
+    case 'ambusher':
+      // 4 celdas por delante de Pac-Man segun su direccion actual.
+      return { x: px + d.x * 4, y: py + d.y * 4 };
+    case 'flanker': {
+      // Punto simetrico: 2 celdas por delante, duplicado respecto al chaser.
+      const chaser = game.ghosts.find( ( o ) => o.kind === 'chaser' );
+      const ahead = { x: px + d.x * 2, y: py + d.y * 2 };
+      return {
+        x: ahead.x * 2 - Math.round( chaser.x ),
+        y: ahead.y * 2 - Math.round( chaser.y ),
+      };
     }
-    g.dir = best;
-  } else {
-    g.dir = choices[ Math.floor( Math.random() * choices.length ) ];
+    case 'wanderer':
+      // Temporal (paso 4): persigue a Pac-Man como el chaser.
+      return { x: px, y: py };
+    default: // chaser
+      return { x: px, y: py };
   }
 }
 
@@ -193,7 +191,7 @@ function moveGhost( game, g ) {
     if ( g.phase === 'exiting' ) {
       g.dir = chooseDirToward( grid, g.x, g.y, g.dir, PEN_EXIT, actor );
     } else {
-      decideGhost( game, g );
+      g.dir = chooseDirToward( grid, g.x, g.y, g.dir, ghostTarget( game, g ), actor );
     }
     if ( !canMove( grid, g.x, g.y, g.dir, actor ) ) return;
   }
