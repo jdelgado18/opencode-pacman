@@ -79,6 +79,19 @@ function drawDots( ctx, grid ) {
   }
 }
 
+function drawPowerPellets( ctx, grid ) {
+  ctx.fillStyle = DOT_COLOR;
+  for ( let y = 0; y < grid.length; y++ ) {
+    for ( let x = 0; x < grid[ 0 ].length; x++ ) {
+      if ( grid[ y ][ x ] !== 4 ) continue;
+      const { cx, cy } = cellCenter( x, y );
+      ctx.beginPath();
+      ctx.arc( cx, cy, 6, 0, Math.PI * 2 );
+      ctx.fill();
+    }
+  }
+}
+
 function drawPacman( ctx, p, frame ) {
   const { cx, cy } = cellCenter( p.x, p.y );
   let rot = 0;
@@ -106,7 +119,7 @@ function drawGhost( ctx, g, color ) {
   const left = cx - r;
   const right = cx + r;
 
-  ctx.fillStyle = color;
+  // Cuerpo: normal (relleno color) o asustado (contorno punteado azul, fondo transparente).
   ctx.beginPath();
   ctx.arc( cx, cy - 1, r, Math.PI, 0, false ); // cabeza
   ctx.lineTo( right, bottom );
@@ -116,9 +129,19 @@ function drawGhost( ctx, g, color ) {
   ctx.lineTo( left + r * 0.66, bottom - 4 );
   ctx.lineTo( left, bottom );
   ctx.closePath();
-  ctx.fill();
 
-  // ojos mirando segun direccion
+  if ( g.frightened ) {
+    ctx.strokeStyle = '#2121ff';
+    ctx.lineWidth = 2;
+    ctx.setLineDash( [ 3, 2 ] );
+    ctx.stroke();
+    ctx.setLineDash( [] );
+  } else {
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  // ojos mirando segun direccion (se mantienen tambien en modo asustado)
   const dir = DIRS[ g.dir ] || { x: 0, y: 0 };
   const ex = dir.x * 1.6;
   const ey = dir.y * 1.6;
@@ -155,6 +178,7 @@ function draw( ctx, game, frame ) {
   drawWalls( ctx, grid );
   drawDoor( ctx, grid );
   drawDots( ctx, grid );
+  drawPowerPellets( ctx, grid );
   drawPacman( ctx, game.pacman, frame );
   game.ghosts.forEach( ( g ) => drawGhost( ctx, g, g.color ) );
   drawHUD( ctx, game, W );
