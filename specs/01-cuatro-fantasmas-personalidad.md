@@ -1,6 +1,6 @@
 # SPEC 01 — Cuatro fantasmas con personalidad propia
 
-> **Status:** Approved
+> **Status:** Implemented
 > **Depends on:** Ninguna
 > **Date:** 2026-12-12
 > **Objective:** Dar al juego cuatro fantasmas con comportamientos distintos —persecución directa, emboscada, flanqueo y huida— manteniendo las reglas actuales de movimiento, puntuación y vidas.
